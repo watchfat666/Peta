@@ -4,99 +4,169 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>3D Multiverse Map — Master & Realms</title>
+  <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
-    body { margin: 0; overflow: hidden; background-color: #0b1120; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
-    #canvas-container { width: 100vw; height: 100vh; display: block; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      overflow: hidden;
+      background-color: #0b1120;
+      color: #f8fafc;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      cursor: crosshair;
+    }
     #tooltip {
-      position: fixed; pointer-events: none; display: none; z-index: 50;
-      max-width: 240px; transform: translate(15px, 15px);
+      position: fixed;
+      pointer-events: none;
+      display: none;
+      z-index: 50;
+      max-width: 260px;
+      transform: translate(16px, 16px);
     }
     .panel-glass {
-      background: rgba(15, 23, 42, 0.85);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
     }
+    /* Custom scrollbar for side panel */
+    .custom-scroll::-webkit-scrollbar { width: 5px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
   </style>
 </head>
 <body>
 
+  <!-- Container 3D Canvas -->
   <div id="canvas-container"></div>
 
   <!-- Tooltip Keterangan saat Hover -->
-  <div id="tooltip" class="panel-glass p-3 rounded-lg shadow-2xl border-amber-400/50">
-    <div id="tooltip-title" class="font-bold text-amber-400 text-sm"></div>
-    <div id="tooltip-meta" class="text-[11px] uppercase tracking-wider text-slate-400 mt-0.5"></div>
+  <div id="tooltip" class="panel-glass p-3.5 rounded-xl shadow-2xl border border-amber-400/50">
+    <div id="tooltip-title" class="font-bold text-amber-400 text-sm leading-snug"></div>
+    <div id="tooltip-meta" class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mt-1"></div>
     <div id="tooltip-desc" class="text-xs text-slate-200 mt-1.5 leading-relaxed"></div>
   </div>
 
+  <!-- Toast Notification (Pengganti alert) -->
+  <div id="toast" class="fixed top-4 right-4 z-50 hidden panel-glass border-amber-400/50 text-amber-200 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-medium transition-opacity duration-300"></div>
+
+  <!-- Modal Tambah Dunia Baru (Pengganti prompt) -->
+  <div id="modal-add-realm" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+    <div class="panel-glass w-full max-w-sm rounded-2xl p-5 shadow-2xl border border-slate-600/50 flex flex-col gap-3.5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-amber-400">✨ Buat Dunia (Realm) Baru</h2>
+        <button id="btn-close-modal" class="text-slate-400 hover:text-white text-lg leading-none">&times;</button>
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-[11px] font-medium text-slate-300">Nama Dunia</label>
+        <input id="new-realm-name" type="text" placeholder="Contoh: Dunia Cermin" class="bg-slate-900/90 border border-slate-600 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-amber-400" />
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-[11px] font-medium text-slate-300">Tema Biome Dasar</label>
+        <select id="new-realm-preset" class="bg-slate-900/90 border border-slate-600 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-amber-400">
+          <option value="overworld">🌍 Atas Dunia (Normal)</option>
+          <option value="underworld">🔥 Dunia Bawah (Underworld)</option>
+          <option value="skyworld">☁️ Dunia Atas (Sky Realm)</option>
+          <option value="otherworld" selected>🌀 Dunia Lain (Otherworld)</option>
+          <option value="ghostworld">👻 Dunia Hantu (Spirit Realm)</option>
+        </select>
+      </div>
+      <div class="flex gap-2 mt-1">
+        <button id="btn-cancel-realm" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium py-2 rounded-lg transition">Batal</button>
+        <button id="btn-confirm-realm" class="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold py-2 rounded-lg transition">Buat Dunia</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Panel Kontrol Kiri -->
-  <div class="fixed top-4 left-4 w-72 panel-glass rounded-xl p-4 shadow-2xl flex flex-col gap-3 max-h-[92vh] overflow-y-auto">
-    <div>
-      <h1 class="text-base font-bold text-amber-400 tracking-wide">🌌 Multiverse Master Map</h1>
-      <p class="text-[11px] text-slate-400">1 peta master, berbagai dimensi & biome.</p>
+  <aside class="fixed top-4 left-4 w-72 sm:w-80 panel-glass rounded-2xl p-4 shadow-2xl flex flex-col gap-3 max-h-[calc(100vh-2rem)] overflow-y-auto custom-scroll z-20">
+    <!-- Header -->
+    <div class="flex items-start justify-between gap-2">
+      <div>
+        <h1 class="text-base font-bold text-amber-400 tracking-tight">🌌 Multiverse Master Map</h1>
+        <p class="text-[11px] text-slate-400 mt-0.5">1 peta master, berbagai dimensi & biome.</p>
+      </div>
+      <button id="btn-toggle-panel" class="sm:hidden text-xs bg-slate-800 px-2 py-1 rounded-lg text-slate-300">Tutup</button>
     </div>
 
     <!-- Pemilih Dimensi / Realm -->
-    <div class="bg-slate-900/70 p-2.5 rounded-lg border border-slate-700/60">
-      <label class="text-[11px] font-semibold text-slate-300 uppercase">Pilih Dunia (Realm)</label>
-      <select id="realm-select" class="w-full mt-1 bg-slate-800 border border-slate-600 rounded px-2 py-1.5 text-xs text-white outline-none focus:border-amber-400"></select>
+    <div class="bg-slate-900/75 p-3 rounded-xl border border-slate-700/60">
+      <label class="text-[10px] font-semibold text-slate-300 uppercase tracking-wider">Pilih Dunia (Realm)</label>
+      <select id="realm-select" class="w-full mt-1.5 bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-2 text-xs text-white outline-none focus:border-amber-400 transition"></select>
       <div class="flex gap-1.5 mt-2">
-        <button id="btn-add-realm" class="flex-1 bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-[11px] py-1.5 rounded">+ Dunia Baru</button>
-        <button id="btn-sync-master" class="px-2 bg-sky-600 hover:bg-sky-500 text-[11px] py-1.5 rounded font-medium" title="Terapkan ulang bentuk tanah dari Peta Master">⟳ Sync</button>
+        <button id="btn-add-realm" class="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-[11px] py-1.5 rounded-lg transition shadow">+ Dunia Baru</button>
+        <button id="btn-sync-master" class="px-3 bg-sky-600 hover:bg-sky-500 text-white text-[11px] py-1.5 rounded-lg font-medium transition shadow" title="Terapkan ulang bentuk tanah dari Peta Master">⟳ Sync</button>
       </div>
-      <p id="realm-hint" class="text-[10px] text-slate-400 mt-1.5"></p>
+      <p id="realm-hint" class="text-[10px] text-slate-400 mt-2 leading-relaxed"></p>
     </div>
 
     <!-- Mode Edit -->
     <div class="flex flex-col gap-1.5">
-      <label class="text-[11px] font-semibold text-slate-300 uppercase">Mode Edit (Klik Peta)</label>
+      <label class="text-[10px] font-semibold text-slate-300 uppercase tracking-wider">Mode Edit (Klik Petak Peta)</label>
       <div class="grid grid-cols-2 gap-1.5 text-xs">
-        <button data-mode="terrain" class="mode-btn bg-amber-500 text-slate-950 font-semibold py-1.5 rounded">Master Tanah</button>
-        <button data-mode="building" class="mode-btn bg-slate-800 text-slate-200 py-1.5 rounded hover:bg-slate-700">Bangunan</button>
-        <button data-mode="pin" class="mode-btn bg-slate-800 text-slate-200 py-1.5 rounded hover:bg-slate-700">Keterangan</button>
-        <button data-mode="erase" class="mode-btn bg-slate-800 text-slate-200 py-1.5 rounded hover:bg-slate-700">Hapus Objek</button>
+        <button data-mode="terrain" class="mode-btn bg-amber-500 text-slate-950 font-semibold py-2 rounded-lg transition">Master Tanah</button>
+        <button data-mode="building" class="mode-btn bg-slate-800 text-slate-200 py-2 rounded-lg hover:bg-slate-700 transition">Bangunan</button>
+        <button data-mode="pin" class="mode-btn bg-slate-800 text-slate-200 py-2 rounded-lg hover:bg-slate-700 transition">Keterangan</button>
+        <button data-mode="erase" class="mode-btn bg-slate-800 text-slate-200 py-2 rounded-lg hover:bg-slate-700 transition">Hapus Objek</button>
       </div>
     </div>
 
-    <!-- Sub-pilihan Master Tanah (Tipe Geografi Tetap) -->
+    <!-- Sub-pilihan Master Tanah -->
     <div id="terrain-options" class="flex flex-col gap-1.5">
-      <label class="text-[11px] font-semibold text-slate-300 uppercase">Ubah Tipe Peta Master</label>
+      <label class="text-[10px] font-semibold text-slate-300 uppercase tracking-wider">Ubah Tipe Peta Master</label>
       <div class="grid grid-cols-2 gap-1.5 text-[11px]" id="terrain-list"></div>
-      <p class="text-[10px] text-amber-300/80">Mengubah ini otomatis mengubah bentuk dasar di <b>semua dimensi</b>.</p>
+      <p class="text-[10px] text-amber-300/85 bg-amber-500/10 border border-amber-500/20 rounded-lg px-2.5 py-1.5 mt-0.5">
+        Mengubah ini otomatis mengubah bentuk dasar di <b>semua dimensi</b>.
+      </p>
     </div>
 
     <!-- Sub-pilihan Bangunan -->
     <div id="building-options" class="hidden flex-col gap-1.5">
-      <label class="text-[11px] font-semibold text-slate-300 uppercase">Pilih Bangunan (Khusus Dunia Ini)</label>
+      <label class="text-[10px] font-semibold text-slate-300 uppercase tracking-wider">Pilih Bangunan (Khusus Dunia Ini)</label>
       <div class="grid grid-cols-2 gap-1.5 text-[11px]" id="building-list"></div>
     </div>
 
     <!-- Sub-pilihan Keterangan -->
-    <div id="pin-options" class="hidden flex-col gap-2 bg-slate-900/60 p-2.5 rounded-lg border border-slate-700/60">
-      <label class="text-[11px] font-semibold text-slate-300 uppercase">Keterangan (Khusus Dunia Ini)</label>
-      <input id="pin-title" type="text" placeholder="Judul lokasi..." class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-xs outline-none focus:border-amber-400">
-      <textarea id="pin-desc" rows="2" placeholder="Muncul saat kursor diarahkan..." class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-xs outline-none focus:border-amber-400"></textarea>
+    <div id="pin-options" class="hidden flex-col gap-2 bg-slate-900/70 p-3 rounded-xl border border-slate-700/60">
+      <label class="text-[10px] font-semibold text-slate-300 uppercase tracking-wider">Keterangan Pin (Khusus Dunia Ini)</label>
+      <input id="pin-title" type="text" placeholder="Judul lokasi..." class="bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-amber-400">
+      <textarea id="pin-desc" rows="2" placeholder="Deskripsi saat kursor diarahkan..." class="bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-amber-400 resize-none"></textarea>
+      <p class="text-[10px] text-slate-400">Isi teks di atas, lalu klik petak pada peta untuk memasang pin kuning.</p>
     </div>
 
-    <!-- Ekspor & Impor -->
-    <div class="border-t border-slate-700/70 pt-2.5 flex gap-1.5">
-      <button id="btn-export" class="flex-1 bg-slate-700 hover:bg-slate-600 text-[11px] py-1.5 rounded font-medium">⬇️ Export JSON</button>
-      <label class="flex-1 bg-slate-700 hover:bg-slate-600 text-[11px] py-1.5 rounded font-medium text-center cursor-pointer">
+    <!-- Ekspor & Impor JSON -->
+    <div class="border-t border-slate-700/70 pt-3 flex gap-1.5">
+      <button id="btn-export" class="flex-1 bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-[11px] py-2 rounded-lg font-medium transition">⬇️ Export JSON</button>
+      <label class="flex-1 bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-[11px] py-2 rounded-lg font-medium text-center cursor-pointer transition">
         ⬆️ Import JSON
         <input id="input-import" type="file" accept=".json" class="hidden" />
       </label>
     </div>
+  </aside>
+
+  <!-- Petunjuk Navigasi Kanan Bawah -->
+  <div class="fixed bottom-4 right-4 panel-glass px-3.5 py-2 rounded-xl text-[11px] text-slate-300 shadow-lg z-20 hidden sm:block">
+    <b class="text-amber-400">Klik Kiri:</b> Edit &nbsp;|&nbsp;
+    <b class="text-amber-400">Drag Kanan:</b> Geser &nbsp;|&nbsp;
+    <b class="text-amber-400">Scroll:</b> Zoom &nbsp;|&nbsp;
+    <b class="text-amber-400">Alt+Drag:</b> Putar
   </div>
 
-  <div class="fixed bottom-4 right-4 panel-glass px-3 py-1.5 rounded-lg text-[11px] text-slate-300">
-    <b>Klik Kiri:</b> Edit | <b>Drag Kanan:</b> Geser | <b>Scroll:</b> Zoom | <b>Alt+Drag:</b> Putar
-  </div>
-
+  <!-- Import Map Three.js r160 -->
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com/three@0.160.0/three.module.js",
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
         "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
       }
     }
@@ -106,11 +176,12 @@
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
+    // Konfigurasi Grid & Storage
     const GRID_SIZE = 12;
     const TILE_SIZE = 1.6;
     const STORAGE_KEY = 'multiverse_master_v2';
 
-    // Tipe Geografi Dasar (Sama di semua dunia, hanya bentuk & ketinggian)
+    // Tipe Geografi Dasar (Tetap di semua dunia, hanya bentuk & ketinggian)
     const MASTER_TERRAINS = {
       air: { label: 'Perairan / Jurang', height: 0.25 },
       pesisir: { label: 'Pesisir / Tepi', height: 0.45 },
@@ -119,7 +190,7 @@
       bukit: { label: 'Pegunungan', height: 1.25 }
     };
 
-    // Tema / Palet Biome otomatis untuk tiap Dimensi
+    // 5 Preset Dimensi (Realm) dengan palet biome, latar, kabut & pencahayaan
     const REALM_PRESETS = {
       overworld: {
         name: '🌍 Atas Dunia (Normal)',
@@ -160,6 +231,17 @@
       monumen: 'Monumen'
     };
 
+    // Helper Notifikasi Toast (pengganti alert)
+    let toastTimer = null;
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 2800);
+    }
+
+    // Pembuatan Peta Master default (bentuk pulau melingkar)
     function generateDefaultMaster() {
       const master = {};
       for (let x = 0; x < GRID_SIZE; x++) {
@@ -176,15 +258,25 @@
       return master;
     }
 
+    // State awal dengan contoh titik (5,5) di 3 dunia
     function createInitialState() {
       const realms = {};
       Object.entries(REALM_PRESETS).forEach(([id, preset]) => {
         realms[id] = { name: preset.name, presetId: id, objects: {} };
       });
-      // Contoh titik awal pada koordinat yang sama di berbagai dunia
-      realms.overworld.objects['5,5'] = { building: 'kastil', pin: { title: 'Benteng Manusia', desc: 'Pusat kerajaan di Atas Dunia.' } };
-      realms.underworld.objects['5,5'] = { building: 'monumen', pin: { title: 'Takhta Lava', desc: 'Cerminan gelap dari Benteng Manusia di Dunia Bawah.' } };
-      realms.ghostworld.objects['5,5'] = { building: 'kastil', pin: { title: 'Reruntuhan Arwah', desc: 'Bayangan tak berpenghuni dari benteng utama.' } };
+
+      realms.overworld.objects['5,5'] = {
+        building: 'kastil',
+        pin: { title: 'Benteng Manusia', desc: 'Pusat kerajaan di Atas Dunia.' }
+      };
+      realms.underworld.objects['5,5'] = {
+        building: 'monumen',
+        pin: { title: 'Takhta Lava', desc: 'Cerminan gelap dari Benteng Manusia di Dunia Bawah.' }
+      };
+      realms.ghostworld.objects['5,5'] = {
+        building: 'kastil',
+        pin: { title: 'Reruntuhan Arwah', desc: 'Bayangan tak berpenghuni dari benteng utama.' }
+      };
 
       return {
         activeRealm: 'overworld',
@@ -194,68 +286,115 @@
     }
 
     let state = (() => {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) { try { return JSON.parse(saved); } catch {} }
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {
+        console.warn('Gagal membaca localStorage:', e);
+      }
       return createInitialState();
     })();
 
-    const saveState = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const saveState = () => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Gagal menyimpan ke localStorage:', e);
+      }
+    };
 
     let currentMode = 'terrain';
     let selectedTerrain = 'dataran';
     let selectedBuilding = 'kastil';
 
-    // Three.js Setup
+    // Setup Scene Three.js
     const container = document.getElementById('canvas-container');
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
     camera.position.set(16, 15, 16);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
 
+    // OrbitControls: Klik Kiri = Edit, Drag Kanan = Pan, Scroll = Zoom, Alt+Drag Kiri = Rotate
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
     controls.maxPolarAngle = Math.PI / 2.2;
-    controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
-    renderer.domElement.addEventListener('pointerdown', e => {
+    controls.minDistance = 6;
+    controls.maxDistance = 38;
+    controls.mouseButtons = {
+      LEFT: null,
+      MIDDLE: THREE.MOUSE.DOLLY,
+      RIGHT: THREE.MOUSE.PAN
+    };
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
       controls.mouseButtons.LEFT = e.altKey ? THREE.MOUSE.ROTATE : null;
     });
 
+    // Pencahayaan
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.25);
     dirLight.position.set(15, 25, 12);
     dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
     scene.add(ambientLight, dirLight);
 
     const mapGroup = new THREE.Group();
     scene.add(mapGroup);
     let tileMeshes = [];
 
+    // Builder Model 3D Bangunan
     function createBuildingMesh(type, accentColor) {
       const g = new THREE.Group();
       if (type === 'rumah') {
-        const b = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.45, 0.6), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+        const b = new THREE.Mesh(
+          new THREE.BoxGeometry(0.6, 0.45, 0.6),
+          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 })
+        );
         b.position.y = 0.225;
-        const r = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.4, 4), new THREE.MeshStandardMaterial({ color: accentColor }));
-        r.position.y = 0.65; r.rotation.y = Math.PI / 4;
+        const r = new THREE.Mesh(
+          new THREE.ConeGeometry(0.55, 0.42, 4),
+          new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.5 })
+        );
+        r.position.y = 0.65;
+        r.rotation.y = Math.PI / 4;
         g.add(b, r);
       } else if (type === 'kastil') {
-        const t = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.42, 1.1, 8), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
+        const t = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.35, 0.42, 1.1, 8),
+          new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.75 })
+        );
         t.position.y = 0.55;
-        const r = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.55, 8), new THREE.MeshStandardMaterial({ color: accentColor }));
+        const r = new THREE.Mesh(
+          new THREE.ConeGeometry(0.45, 0.55, 8),
+          new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.45 })
+        );
         r.position.y = 1.35;
         g.add(t, r);
       } else if (type === 'pohon') {
-        const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.35, 6), new THREE.MeshStandardMaterial({ color: 0x451a03 }));
+        const tr = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.08, 0.1, 0.35, 6),
+          new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 })
+        );
         tr.position.y = 0.175;
-        const lv = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.85, 6), new THREE.MeshStandardMaterial({ color: accentColor }));
+        const lv = new THREE.Mesh(
+          new THREE.ConeGeometry(0.38, 0.85, 6),
+          new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.7 })
+        );
         lv.position.y = 0.7;
         g.add(tr, lv);
       } else if (type === 'monumen') {
-        const o = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.25, 1.3, 4), new THREE.MeshStandardMaterial({ color: accentColor, metalness: 0.5, roughness: 0.3 }));
+        const o = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.12, 0.25, 1.3, 4),
+          new THREE.MeshStandardMaterial({ color: accentColor, metalness: 0.55, roughness: 0.28 })
+        );
         o.position.y = 0.65;
         g.add(o);
       }
@@ -263,16 +402,29 @@
       return g;
     }
 
-    function createPinMesh(color) {
+    // Builder Pin Kuning Keterangan
+    function createPinMesh(emissiveColor) {
       const g = new THREE.Group();
-      const s = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: color, emissiveIntensity: 0.6 }));
-      s.position.y = 1.85;
-      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.65, 6), new THREE.MeshStandardMaterial({ color: 0xffffff }));
-      st.position.y = 0.92;
-      g.add(st, s);
+      const sphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.19, 14, 14),
+        new THREE.MeshStandardMaterial({
+          color: 0xfbbf24,
+          emissive: emissiveColor,
+          emissiveIntensity: 0.55,
+          roughness: 0.25
+        })
+      );
+      sphere.position.y = 1.9;
+      const stick = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.025, 0.025, 1.7, 6),
+        new THREE.MeshStandardMaterial({ color: 0xffffff })
+      );
+      stick.position.y = 0.95;
+      g.add(stick, sphere);
       return g;
     }
 
+    // Bangun ulang visual peta dari Peta Master + Realm Aktif
     function rebuildMap() {
       while (mapGroup.children.length > 0) mapGroup.remove(mapGroup.children[0]);
       tileMeshes = [];
@@ -319,30 +471,34 @@
       }
     }
 
-    // Interaksi Hover & Klik
+    // Raycasting untuk Hover Tooltip & Klik Edit
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     const tooltip = document.getElementById('tooltip');
     let hovered = null;
 
-    window.addEventListener('pointermove', e => {
+    window.addEventListener('pointermove', (e) => {
       pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
       pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
       const hits = raycaster.intersectObjects(tileMeshes);
-      if (hovered) { hovered.material.emissive.setHex(0x000000); hovered = null; }
+
+      if (hovered) {
+        hovered.material.emissive.setHex(0x000000);
+        hovered = null;
+      }
 
       if (hits.length > 0 && e.target === renderer.domElement) {
         const hit = hits[0].object;
         hovered = hit;
-        hit.material.emissive.setHex(0x222222);
+        hit.material.emissive.setHex(0x282828);
 
         const realm = state.realms[state.activeRealm];
         const obj = realm.objects[hit.userData.key];
         if (obj?.pin) {
           tooltip.style.display = 'block';
-          tooltip.style.left = `${e.clientX}px`;
-          tooltip.style.top = `${e.clientY}px`;
+          tooltip.style.left = `${Math.min(e.clientX, window.innerWidth - 280)}px`;
+          tooltip.style.top = `${Math.min(e.clientY, window.innerHeight - 120)}px`;
           document.getElementById('tooltip-title').textContent = obj.pin.title;
           document.getElementById('tooltip-meta').textContent = `${realm.name} • (${hit.userData.x},${hit.userData.z})`;
           document.getElementById('tooltip-desc').textContent = obj.pin.desc || '';
@@ -352,7 +508,7 @@
       tooltip.style.display = 'none';
     });
 
-    renderer.domElement.addEventListener('click', e => {
+    renderer.domElement.addEventListener('click', (e) => {
       if (e.altKey) return;
       raycaster.setFromCamera(pointer, camera);
       const hits = raycaster.intersectObjects(tileMeshes);
@@ -368,7 +524,16 @@
       } else if (currentMode === 'pin') {
         const title = document.getElementById('pin-title').value.trim();
         const desc = document.getElementById('pin-desc').value.trim();
-        if (title || desc) realm.objects[key] = { ...(realm.objects[key] || {}), pin: { title: title || 'Titik Lokasi', desc } };
+        if (title || desc) {
+          realm.objects[key] = {
+            ...(realm.objects[key] || {}),
+            pin: { title: title || 'Titik Lokasi', desc }
+          };
+          showToast('Pin keterangan berhasil dipasang.');
+        } else {
+          showToast('Isi Judul atau Deskripsi terlebih dahulu.');
+          return;
+        }
       } else if (currentMode === 'erase') {
         delete realm.objects[key];
       }
@@ -376,101 +541,146 @@
       rebuildMap();
     });
 
-    // UI Controls
+    // Render Dropdown Realm
     function renderRealmSelect() {
       const sel = document.getElementById('realm-select');
       sel.innerHTML = '';
       Object.entries(state.realms).forEach(([id, r]) => {
         const opt = document.createElement('option');
-        opt.value = id; opt.textContent = r.name;
+        opt.value = id;
+        opt.textContent = r.name;
         if (id === state.activeRealm) opt.selected = true;
         sel.appendChild(opt);
       });
     }
 
-    document.getElementById('realm-select').addEventListener('change', e => {
+    document.getElementById('realm-select').addEventListener('change', (e) => {
       state.activeRealm = e.target.value;
-      saveState(); rebuildMap();
+      saveState();
+      rebuildMap();
     });
 
     document.getElementById('btn-sync-master').addEventListener('click', () => {
       rebuildMap();
-      alert('Bentuk peta sudah tersinkronisasi dengan Peta Master!');
+      showToast('Bentuk peta tersinkronisasi dengan Peta Master!');
     });
 
+    // Modal Tambah Dunia Baru
+    const modal = document.getElementById('modal-add-realm');
+    const closeModal = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); };
     document.getElementById('btn-add-realm').addEventListener('click', () => {
-      const name = prompt('Nama dunia baru (misal: Dunia Cermin):');
-      if (!name) return;
-      const presetList = Object.keys(REALM_PRESETS).join(', ');
-      const presetChoice = prompt(`Pilih tema biome (${presetList}):`, 'otherworld');
-      const presetId = REALM_PRESETS[presetChoice] ? presetChoice : 'overworld';
+      document.getElementById('new-realm-name').value = '';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('new-realm-name').focus();
+    });
+    document.getElementById('btn-close-modal').addEventListener('click', closeModal);
+    document.getElementById('btn-cancel-realm').addEventListener('click', closeModal);
+    document.getElementById('btn-confirm-realm').addEventListener('click', () => {
+      const name = document.getElementById('new-realm-name').value.trim();
+      if (!name) { showToast('Nama dunia tidak boleh kosong.'); return; }
+      const presetId = document.getElementById('new-realm-preset').value;
       const id = 'r-' + Date.now();
       state.realms[id] = { name, presetId, objects: {} };
       state.activeRealm = id;
-      saveState(); renderRealmSelect(); rebuildMap();
+      saveState();
+      renderRealmSelect();
+      rebuildMap();
+      closeModal();
+      showToast(`Dunia "${name}" berhasil dibuat!`);
     });
 
+    // Mode Edit Buttons
     document.querySelectorAll('.mode-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         currentMode = btn.dataset.mode;
-        document.querySelectorAll('.mode-btn').forEach(b => b.className = 'mode-btn bg-slate-800 text-slate-200 py-1.5 rounded hover:bg-slate-700');
-        btn.className = 'mode-btn bg-amber-500 text-slate-950 font-semibold py-1.5 rounded';
+        document.querySelectorAll('.mode-btn').forEach(b => {
+          b.className = 'mode-btn bg-slate-800 text-slate-200 py-2 rounded-lg hover:bg-slate-700 transition';
+        });
+        btn.className = 'mode-btn bg-amber-500 text-slate-950 font-semibold py-2 rounded-lg transition';
         document.getElementById('terrain-options').classList.toggle('hidden', currentMode !== 'terrain');
         document.getElementById('building-options').classList.toggle('hidden', currentMode !== 'building');
         document.getElementById('pin-options').classList.toggle('hidden', currentMode !== 'pin');
       });
     });
 
+    // Render Pilihan Master Tanah
     const tList = document.getElementById('terrain-list');
     Object.entries(MASTER_TERRAINS).forEach(([k, info]) => {
       const b = document.createElement('button');
       b.textContent = info.label;
-      b.className = `px-2 py-1 rounded border text-left ${k === selectedTerrain ? 'border-amber-400 bg-slate-700' : 'border-slate-700 bg-slate-800/80'}`;
+      b.className = `px-2.5 py-1.5 rounded-lg border text-left transition ${k === selectedTerrain ? 'border-amber-400 bg-slate-700 text-white' : 'border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-700/70'}`;
       b.onclick = () => {
         selectedTerrain = k;
-        Array.from(tList.children).forEach(c => c.classList.remove('border-amber-400', 'bg-slate-700'));
-        b.classList.add('border-amber-400', 'bg-slate-700');
+        Array.from(tList.children).forEach(c => {
+          c.className = 'px-2.5 py-1.5 rounded-lg border text-left transition border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-700/70';
+        });
+        b.className = 'px-2.5 py-1.5 rounded-lg border text-left transition border-amber-400 bg-slate-700 text-white';
       };
       tList.appendChild(b);
     });
 
+    // Render Pilihan Bangunan
     const bList = document.getElementById('building-list');
     Object.entries(BUILDINGS).forEach(([k, label]) => {
       const b = document.createElement('button');
       b.textContent = label;
-      b.className = `px-2 py-1 rounded border text-left ${k === selectedBuilding ? 'border-amber-400 bg-slate-700' : 'border-slate-700 bg-slate-800/80'}`;
+      b.className = `px-2.5 py-1.5 rounded-lg border text-left transition ${k === selectedBuilding ? 'border-amber-400 bg-slate-700 text-white' : 'border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-700/70'}`;
       b.onclick = () => {
         selectedBuilding = k;
-        Array.from(bList.children).forEach(c => c.classList.remove('border-amber-400', 'bg-slate-700'));
-        b.classList.add('border-amber-400', 'bg-slate-700');
+        Array.from(bList.children).forEach(c => {
+          c.className = 'px-2.5 py-1.5 rounded-lg border text-left transition border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-700/70';
+        });
+        b.className = 'px-2.5 py-1.5 rounded-lg border text-left transition border-amber-400 bg-slate-700 text-white';
       };
       bList.appendChild(b);
     });
 
+    // Export / Import JSON
     document.getElementById('btn-export').addEventListener('click', () => {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob); a.download = 'multiverse-master-map.json'; a.click();
+      a.href = URL.createObjectURL(blob);
+      a.download = 'multiverse-master-map.json';
+      a.click();
+      showToast('File multiverse-master-map.json berhasil diunduh.');
     });
 
-    document.getElementById('input-import').addEventListener('change', e => {
-      const file = e.target.files[0]; if (!file) return;
+    document.getElementById('input-import').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        try { state = JSON.parse(reader.result); saveState(); renderRealmSelect(); rebuildMap(); }
-        catch { alert('File JSON tidak valid.'); }
+        try {
+          state = JSON.parse(reader.result);
+          saveState();
+          renderRealmSelect();
+          rebuildMap();
+          showToast('Data JSON berhasil diimpor!');
+        } catch {
+          showToast('File JSON tidak valid.');
+        }
       };
       reader.readAsText(file);
     });
 
+    // Responsive Resize
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    function animate() { requestAnimationFrame(animate); controls.update(); renderer.render(scene, camera); }
-    renderRealmSelect(); rebuildMap(); animate();
+    // Render Loop
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    renderRealmSelect();
+    rebuildMap();
+    animate();
   </script>
 </body>
 </html>
